@@ -1,25 +1,42 @@
-.git
-.venv
-venv
-__pycache__
-*.pyc
-.pytest_cache
-node_modules
-dist
-build
-.next
-.cache
+# Python environments
+.venv/
+.venv-*/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Built apps
+build/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Editors and operating system
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
+desktop.ini
 
-# Python tooling
-*.egg-info
-.eggs
-.mypy_cache
-.ruff_cache
-.coverage
-htmlcov
-
-# Local artifacts
+# Project
 screenshots/
 _legacy_backup/
