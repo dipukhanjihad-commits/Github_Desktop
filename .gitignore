@@ -40,3 +40,6 @@ desktop.ini
 # Project
 screenshots/
 _legacy_backup/
+
+# Built programs
+*.exe
