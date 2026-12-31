@@ -337,3 +337,118 @@ def test_window_state_tolerates_corrupt_file(tmp_path):
     path.write_text("{ not json", encoding="utf-8")
     state = WindowState(path)
     assert state.get("missing", "default") == "default"
+
+
+# ---------------------------------------------------------------------------
+# New project dialog
+# ---------------------------------------------------------------------------
+
+@pytest.fixture()
+def new_project(ui, tmp_path):
+    from scaffolder_app.ui.dialogs.project_dialogs import NewProjectDialog
+
+    dialogs = []
+
+    def build(**overrides):
+        options = {
+            "templates": [{"name": "basic", "placeholders": {}}],
+            "accounts": ["alice", "bob"],
+            "default_path": str(tmp_path / "default"),
+            "on_submit": lambda _name, _data: None,
+        }
+        options.update(overrides)
+        dialog = NewProjectDialog(None, build_theme("light"), **options)
+        dialogs.append(dialog)
+        return dialog
+
+    yield build
+    for dialog in dialogs:
+        dialog._check_timer.stop()
+        dialog.deleteLater()
+
+
+def test_new_project_preview_button_is_in_dialog_and_works(new_project, monkeypatch):
+    from scaffolder_app.ui.dialogs import project_dialogs
+
+    shown = []
+    monkeypatch.setattr(project_dialogs, "_show_preview",
+                        lambda _p, _t, name, data: shown.append((name, data)))
+    dialog = new_project(on_preview=lambda name: {"files": [name]})
+    dialog.show()
+    assert dialog.preview_button.isVisible()
+    dialog.preview_button.click()
+    assert shown == [("basic", {"files": ["basic"]})]
+
+
+def test_new_project_name_edit_keeps_browsed_folder(new_project, tmp_path, monkeypatch):
+    from scaffolder_app.ui.dialogs import project_dialogs
+
+    dialog = new_project()
+    dialog.name.setText("one")
+    assert dialog.payload()["dest"] == str(tmp_path / "default" / "one")
+    monkeypatch.setattr(project_dialogs, "browse_folder",
+                        lambda *_a: str(tmp_path / "picked"))
+    dialog._browse()
+    dialog.name.setText("two")
+    assert dialog.payload()["dest"] == str(tmp_path / "picked" / "two")
+
+
+def test_new_project_name_edit_keeps_typed_destination(new_project):
+    from PySide6.QtTest import QTest
+
+    dialog = new_project()
+    dialog.dest.clear()
+    QTest.keyClicks(dialog.dest, "typed-folder")
+    dialog.name.setText("one")
+    assert dialog.payload()["dest"] == "typed-folder"
+
+
+@pytest.mark.parametrize("saved, expected", [
+    ("bob", "bob"), (None, None), ("removed-account", None)])
+def test_new_project_preselects_default_account(new_project, saved, expected):
+    data = new_project(default_account=saved).payload()
+    assert data["account"] == expected
+    assert data["create_repo"] is (expected is not None)
+
+
+def test_new_project_respects_auto_create_repo_setting(new_project):
+    dialog = new_project(default_account="alice", auto_create_repo=False)
+    assert dialog.payload()["create_repo"] is False
+    assert not dialog.visibility_private.isEnabled()
+    dialog.create_repo.click()
+    dialog.account.setCurrentIndex(dialog.account.findData("bob"))
+    assert dialog.payload()["create_repo"] is True, "the user's click wins"
+
+
+def test_new_project_auto_create_applies_when_account_is_picked(new_project):
+    dialog = new_project()
+    assert dialog.payload()["create_repo"] is False
+    dialog.account.setCurrentIndex(dialog.account.findData("alice"))
+    assert dialog.payload()["create_repo"] is True
+
+
+def test_main_window_passes_saved_settings_to_new_project(ui, monkeypatch):
+    from scaffolder_app.ui import main_window
+
+    _app, services = ui
+    services.memory.set_settings({"default_owner": "alice",
+                                  "auto_create_repo": False})
+    monkeypatch.setattr(services.memory, "list_templates",
+                        lambda: [{"name": "basic"}])
+    seen = {}
+
+    class FakeDialog:
+        def __init__(self, *_args, **kwargs):
+            seen.update(kwargs)
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr(main_window, "NewProjectDialog", FakeDialog)
+    window = main_window.MainWindow(services)
+    try:
+        window.new_project()
+    finally:
+        window.close()
+    assert seen["default_account"] == "alice"
+    assert seen["auto_create_repo"] is False

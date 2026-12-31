@@ -600,6 +600,9 @@ class MainWindow(QMainWindow):
             default_path=default_path,
             default_visibility=self.memory.get_setting("default_visibility",
                                                        "private"),
+            default_account=self.memory.get_setting("default_owner"),
+            auto_create_repo=bool(self.memory.get_setting("auto_create_repo",
+                                                          True)),
             on_submit=submit,
             check_name=self.scaffolder.check_name_available,
             on_preview=self.scaffolder.preview_template)

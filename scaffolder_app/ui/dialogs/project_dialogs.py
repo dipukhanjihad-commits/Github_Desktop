@@ -39,6 +39,8 @@ class NewProjectDialog(AppDialog):
                  accounts: list[str],
                  default_path: str,
                  default_visibility: str = "private",
+                 default_account: str | None = None,
+                 auto_create_repo: bool = True,
                  on_submit: Submit,
                  check_name: Callable[[str, str | None], dict] | None = None,
                  on_preview: Callable[[str], dict] | None = None) -> None:
@@ -48,6 +50,10 @@ class NewProjectDialog(AppDialog):
         self.templates = templates
         self.accounts = accounts
         self.default_path = default_path
+        # Folder the project name is appended to; Browse replaces it.
+        self._dest_parent = default_path
+        # A destination typed by hand is never rewritten from the name.
+        self._dest_typed = False
         self._on_submit = on_submit
         self._check_name = check_name
         self._on_preview = on_preview
@@ -66,6 +72,7 @@ class NewProjectDialog(AppDialog):
         self.template.currentIndexChanged.connect(self._rebuild_placeholders)
 
         self.dest = QLineEdit(default_path)
+        self.dest.textEdited.connect(self._on_dest_edited)
         browse = QPushButton("Browse\u2026")
         browse.clicked.connect(self._browse)
 
@@ -79,11 +86,17 @@ class NewProjectDialog(AppDialog):
         self.account.addItem("(no GitHub repository)", "")
         for name in accounts:
             self.account.addItem(name, name)
+        if default_account:
+            self.account.setCurrentIndex(
+                max(0, self.account.findData(default_account)))
         self.account.currentIndexChanged.connect(self._sync_account_state)
 
         self.create_repo = QCheckBox("Create the GitHub repository and push now")
         self.create_repo.setChecked(bool(accounts))
         self.create_repo.toggled.connect(self._sync_repo_checkbox)
+        # Starts from the setting; a click by the user takes over from there.
+        self._want_repo = bool(auto_create_repo)
+        self.create_repo.clicked.connect(self._on_repo_clicked)
 
         self.placeholder_box = QVBoxLayout()
         self.placeholder_box.setSpacing(SPACING["xs"])
@@ -110,8 +123,9 @@ class NewProjectDialog(AppDialog):
         form.add_full(self.placeholder_label)
         form.add_full(self._placeholder_host())
 
-        preview = QPushButton("Preview files")
-        preview.clicked.connect(self._preview)
+        self.preview_button = self.add_button(
+            "Preview files", on_click=self._preview, left=True,
+            enabled=self._on_preview is not None)
         self.add_cancel("Cancel")
         self.add_primary("Create project", self._submit)
 
@@ -128,13 +142,18 @@ class NewProjectDialog(AppDialog):
     def _browse(self) -> None:
         parent = browse_folder(self, "Choose where to create the project")
         if parent:
+            self._dest_parent = parent
+            self._dest_typed = False
             name = self.name.text().strip() or "project"
             self.dest.setText(str(Path(parent) / name))
 
+    def _on_dest_edited(self, text: str) -> None:
+        self._dest_typed = bool(text.strip())
+
     def _on_name_changed(self, text: str) -> None:
         self._sync_placeholder_values()
-        if text.strip() and self.default_path:
-            self.dest.setText(str(Path(self.default_path) / text.strip()))
+        if text.strip() and self._dest_parent and not self._dest_typed:
+            self.dest.setText(str(Path(self._dest_parent) / text.strip()))
         self._check_timer.start()
         self._validate_inline()
 
@@ -180,8 +199,10 @@ class NewProjectDialog(AppDialog):
     def _sync_account_state(self) -> None:
         has_account = bool(self.account.currentData())
         self.create_repo.setEnabled(has_account)
-        if not has_account:
-            self.create_repo.setChecked(False)
+        self.create_repo.setChecked(has_account and self._want_repo)
+
+    def _on_repo_clicked(self, checked: bool) -> None:
+        self._want_repo = checked
 
     def _sync_repo_checkbox(self, checked: bool) -> None:
         self.visibility_private.setEnabled(checked)
