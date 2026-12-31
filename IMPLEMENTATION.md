@@ -108,6 +108,8 @@ by a different design.
 
 ## Verification summary
 
+Results from version 2.0.0. The tests and smoke scripts were removed later.
+
 ```
 pyflakes scaffolder_app tests scripts gui.py main.py scaffold.py   → clean
 pytest tests -q                                                    → 74 passed

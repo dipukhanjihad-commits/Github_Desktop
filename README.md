@@ -107,18 +107,11 @@ python scaffold.py status demo --json
 ## Development
 
 ```bash
-pip install pytest pyflakes
+pip install pyflakes
 
-python -m pytest tests -q          # 74 tests
-python -m pyflakes scaffolder_app tests scripts
-python scripts/smoke.py            # backend end-to-end, no UI
-python scripts/ui_smoke.py         # builds the real window offscreen
-python scripts/dialog_smoke.py     # constructs every dialog
+python -m pyflakes scaffolder_app scripts
 python scripts/screenshot.py out light
 ```
-
-The UI tests and smoke scripts set `QT_QPA_PLATFORM=offscreen`, so they run
-without a display.
 
 ### Layout
 

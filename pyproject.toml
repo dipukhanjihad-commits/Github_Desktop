@@ -25,7 +25,6 @@ dependencies = [
 # Real OS credential storage; falls back to DPAPI / 0600 file without it.
 secure = ["keyring>=24"]
 dev = [
-    "pytest>=8",
     "pyflakes>=3",
 ]
 
@@ -41,11 +40,6 @@ packages = ["scaffolder_app", "scaffolder_app.ui", "scaffolder_app.ui.dialogs",
 
 [tool.setuptools.package-data]
 scaffolder_app = ["py.typed"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-ra"
-filterwarnings = ["ignore::DeprecationWarning"]
 
 [tool.pyflakes]
 # pyflakes reads this only via the CLI's default discovery of *.py
